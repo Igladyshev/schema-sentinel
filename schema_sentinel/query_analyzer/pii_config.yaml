@@ -1,0 +1,193 @@
+# PII Detection Configuration
+# ============================
+# This file defines keywords and patterns used to detect potentially
+# sensitive Personally Identifiable Information (PII) in SQL column names.
+#
+# Risk Levels:
+# - HIGH: Direct identifiers that can uniquely identify a person
+# - MEDIUM: Indirect identifiers or contact information
+# - LOW: Quasi-identifiers that could contribute to identification
+
+pii_detection:
+  # Case-insensitive matching (recommended for SQL column names)
+  case_sensitive: false
+
+  # HIGH RISK: Direct identifiers - immediate regulatory concern
+  # These columns likely contain data subject to GDPR, CCPA, PCI-DSS
+  high_risk_keywords:
+    # Social Security / Tax IDs
+    - ssn
+    - social_security
+    - tax_id
+    - taxid
+    - tin
+    - itin
+    - last4ssn
+    - ssn_last4
+
+    # Government IDs
+    - passport
+    - passport_number
+    - drivers_license
+    - dl_number
+    - national_id
+    - national_id_number
+
+    # Financial - PCI-DSS scope
+    - credit_card
+    - cc_number
+    - card_number
+    - pan
+    - primary_account_number
+    - cvv
+    - cvc
+    - security_code
+    - pin
+    - pin_number
+    - bank_account
+    - account_number
+    - routing_number
+    - iban
+    - swift_code
+    - aba_number
+
+    # Healthcare - HIPAA scope
+    - patient_id
+    - medical_record
+    - health_insurance
+    - policy_number
+    - diagnosis
+    - treatment
+
+    # Authentication
+    - password
+    - password_hash
+    - secret_key
+    - api_key
+    - private_key
+
+  # MEDIUM RISK: Contact information and indirect identifiers
+  # May require protection depending on context and jurisdiction
+  medium_risk_keywords:
+    # Contact Information
+    - email
+    - email_address
+    - phone
+    - phone_number
+    - mobile
+    - mobile_number
+    - cell
+    - cell_number
+    - fax
+    - fax_number
+    - telephone
+
+    # Physical Address
+    - address
+    - street
+    - street_address
+    - city
+    - state
+    - zip
+    - zip_code
+    - postal
+    - postal_code
+    - country
+
+    # Demographics
+    - dob
+    - birth_date
+    - birthdate
+    - date_of_birth
+    - age
+    - gender
+    - sex
+    - ethnicity
+    - race
+    - nationality
+    - marital_status
+
+    # Device/Network Identifiers
+    - ip_address
+    - ip
+    - mac_address
+    - device_id
+    - device_fingerprint
+    - browser_fingerprint
+    - imei
+    - imsi
+
+    # Location
+    - latitude
+    - longitude
+    - lat
+    - lng
+    - geolocation
+    - gps
+
+  # LOW RISK: Quasi-identifiers
+  # Generally safe but could contribute to re-identification when combined
+  low_risk_keywords:
+    # Names - only specific name-related columns, not generic 'name'
+    # Note: 'name' alone is too broad and causes false positives (e.g., OPERATOR_NAME)
+    - first_name
+    - last_name
+    - full_name
+    - middle_name
+    - maiden_name
+    - suffix
+    - prefix
+    - nickname
+    - display_name
+
+    # Account Identifiers (internal)
+    - username
+    - user_name
+    - user_id
+    - customer_id
+    - account_id
+    - member_id
+    - patron_id
+    - player_id
+    - subscriber_id
+
+    # Session/Tracking
+    - session_id
+    - cookie_id
+    - tracking_id
+    - visitor_id
+
+# Additional configuration for specific compliance frameworks
+# (Future enhancement: enable/disable keyword sets per framework)
+compliance_frameworks:
+  pci_dss:
+    enabled: true
+    description: "Payment Card Industry Data Security Standard"
+
+  gdpr:
+    enabled: true
+    description: "General Data Protection Regulation"
+
+  ccpa:
+    enabled: true
+    description: "California Consumer Privacy Act"
+
+  hipaa:
+    enabled: true
+    description: "Health Insurance Portability and Accountability Act"
+
+# Gaming-specific PII patterns (domain-specific for Caesars)
+gaming_specific_keywords:
+  high_risk:
+    - win_loss
+    - wager_amount
+    - bet_amount
+    - payout
+    - jackpot
+
+  medium_risk:
+    - loyalty_tier
+    - comp_balance
+    - rewards_points
+    - player_rating
+
