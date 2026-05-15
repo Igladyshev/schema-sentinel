@@ -62,7 +62,8 @@ class Comparison(CommonBase):
                     comparison_performed_by=user,
                 )
                 comparison.save(session=session)
-                log.debug(f"saved comparison={comparison.diffs}")
+
+                log.debug(f"saved comparison={comparison_dict[db_object_type][comparison_key]}")
 
     @property
     def one_diffs(self) -> pd.DataFrame:
@@ -126,8 +127,8 @@ class Comparison(CommonBase):
 
         comparison_key = diffs["key"]
         object_name = self.object_type
-        comparison_database_key = comparison_key.split(" ")[1].replace("[", "").replace("]", "")
-        comparison_object_name = comparison_key.split(" ")[0]
+        comparison_database_key = comparison_key.split(":")[0].replace("[", "").replace("]", "")
+        comparison_object_name = comparison_key.split(":")[0]
 
         data = {}
         if "comparison" in diffs.keys():
@@ -147,7 +148,7 @@ class Comparison(CommonBase):
                 else:
                     left_object_id = f"{self.source_database_id}.{comparison_object_name}"
                     right_object_id = f"{self.target_database_id}.{comparison_object_name}"
-                    left_code, right_code = ""
+                    left_code = right_code = ""
 
                     if left_object_type == DbObjectType.PROCEDURE.value:
                         left_object: Procedure = (

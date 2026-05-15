@@ -22,6 +22,7 @@ def get_schemas(database: Database, engine: SfAlchemyEngine) -> pd.DataFrame:
     database_name = database.database_name.replace('"', "")
     statement = f"""select * from INFORMATION_SCHEMA.SCHEMATA WHERE CATALOG_NAME = '{database_name.replace('"', "")}'"""
     success, result = engine.execute(statement=statement, columns=["name"])
+    result.columns = [column.replace('"', '') for column in result.columns]
     return result
 
 
@@ -32,12 +33,14 @@ def to_lower_case(string_array: list) -> list:
 def get_imported_keys(database_name: str, engine: SfAlchemyEngine) -> pd.DataFrame:
     statement = f"show imported keys in database {_quote_identifier(database_name)}"
     success, result = engine.execute(statement=statement, columns=["name"])
+    result.columns = [column.replace('"', '') for column in result.columns]
     return result
 
 
 def get_stages(database_name: str, engine: SfAlchemyEngine) -> pd.DataFrame:
     statement = f"show stages in database {_quote_identifier(database_name)}"
     success, result = engine.execute(statement=statement, columns=["name"])
+    result.columns = [column.replace('"', '').lower() for column in result.columns]
     return result
 
 
@@ -46,6 +49,7 @@ def get_table_constraints(database_name: str, engine: SfAlchemyEngine) -> pd.Dat
 select * from INFORMATION_SCHEMA.table_constraints where constraint_catalog='{database_name.replace('"', "")}'
 order by constraint_catalog, constraint_schema, table_name, constraint_type, constraint_name"""
     success, result = engine.execute(statement=statement, columns=["name"])
+    result.columns = [column.replace('"', '').lower() for column in result.columns]
     return result
 
 
@@ -54,32 +58,33 @@ def get_referential_constraints(database_name: str, engine: SfAlchemyEngine) -> 
 select * from INFORMATION_SCHEMA.referential_constraints where constraint_catalog='{database_name.replace('"', "")}'
 order by constraint_schema, constraint_name;"""
     success, result = engine.execute(statement=statement, columns=["name"])
-    result.columns = result.columns.str.lower()
+    result.columns = [column.replace('"', '').lower() for column in result.columns]
     return result
 
 
 def get_views(database_name: str, engine: DBEngineStrategy) -> pd.DataFrame:
     statement = f"show views in database {_quote_identifier(database_name)}"
     success, result = engine.execute(statement=statement, columns=["name"])
-    result = result[result["schema_name"] != "INFORMATION_SCHEMA"].copy()
+    result = result[result['"schema_name"'] != "INFORMATION_SCHEMA"].copy()
+    result.columns = [column.replace('"', '').lower() for column in result.columns]
     return result
 
 
 def get_procedures(database_name: str, engine: SfAlchemyEngine) -> pd.DataFrame:
     success, result = engine.execute(statement=get_procedures_sql(database=database_name), columns=["name"])
-    result.columns = result.columns.str.lower()
+    result.columns = [column.replace('"', '').lower() for column in result.columns]
     return result
 
 
 def get_functions(database_name: str, engine: SfAlchemyEngine) -> pd.DataFrame:
     success, result = engine.execute(statement=get_functions_sql(database=database_name), columns=["name"])
-    result.columns = result.columns.str.lower()
+    result.columns = [column.replace('"', '').lower() for column in result.columns]
     return result
 
 
 def get_columns(database_name: str, engine: SfAlchemyEngine) -> pd.DataFrame:
     success, result = engine.execute(statement=get_columns_sql(database=database_name), columns=["name"])
-    result.columns = result.columns.str.lower()
+    result.columns = [column.replace('"', '').lower() for column in result.columns]
     return result
 
 
@@ -198,6 +203,7 @@ def get_tasks(database_name: str, engine: SfAlchemyEngine) -> pd.DataFrame:
     success, tasks = engine.execute(
         statement=f"""show tasks in database {_quote_identifier(database_name)};""", columns=["name"]
     )
+    tasks.columns = [column.replace('"', '').lower() for column in tasks.columns]
     return tasks
 
 
@@ -218,6 +224,7 @@ def get_pipes(database_name: str, engine: SfAlchemyEngine) -> pd.DataFrame:
     from INFORMATION_SCHEMA.PIPES
     WHERE PIPE_CATALOG = '{database_name.replace('"', "")}'"""
     success, pipes = engine.execute(statement=statement, columns=["name"])
+    pipes.columns = [column.replace('"', '').lower() for column in pipes.columns]
     return pipes
 
 
@@ -225,6 +232,7 @@ def get_streams(database_name: str, engine: SfAlchemyEngine) -> pd.DataFrame:
     success, streams = engine.execute(
         statement=f"show streams in database {_quote_identifier(database_name)};", columns=["name"]
     )
+    streams.columns = [column.replace('"', "") for column in streams.columns]
     return streams
 
 
@@ -249,7 +257,7 @@ select
     Null as "update_rule",
     Null as "delete_rule",
     max("created_on") as "created"
-from primary_keys
+from public.primary_keys
 group by "database_name",
     "schema_name",
     "table_name",
@@ -268,7 +276,7 @@ select
     Null as "update_rule",
     Null as "delete_rule",
     max("created_on") as "created"
-from unique_keys
+from public.unique_keys
 group by "database_name",
     "schema_name",
     "table_name",
@@ -278,7 +286,7 @@ union all
 
 select
     *
-from default_constraints
+from public.default_constraints
 
 union all
 
@@ -293,7 +301,7 @@ select
     max("update_rule") as "update_rule",
     max("delete_rule") as "delete_rule",
     max("created_on") as "created"
-from imported_keys ik
+from public.imported_keys ik
 group by "fk_database_name",
     "fk_schema_name",
     "fk_table_name",
@@ -305,24 +313,15 @@ group by "fk_database_name",
 
 
 def get_constraints(database_name: str, engine: SfAlchemyEngine) -> pd.DataFrame:
-    conn = engine.get_conn()
-    statement = f"show imported keys in database {_quote_identifier(database_name)};"
-    conn.execute(text(statement))
-    statement = """create or replace temporary table imported_keys as
-select * from table(result_scan(last_query_id()));"""
-    conn.execute(text(statement))
-    statement = f"show primary keys in database {_quote_identifier(database_name)};"
-    conn.execute(text(statement))
-    statement = """create or replace temporary table primary_keys as
-select * from table(result_scan(last_query_id()));"""
-    conn.execute(text(statement))
-    statement = f"show unique keys in database {_quote_identifier(database_name)};"
-    conn.execute(text(statement))
-    statement = """create or replace temporary table unique_keys as
-select * from table(result_scan(last_query_id()));"""
-    conn.execute(text(statement))
+    statement = f"""show imported keys in database {_quote_identifier(database_name)} ->> create or replace temporary table public.imported_keys as SELECT * FROM $1"""
+    session = engine.get_session(get_new=False)
+    session.sql(statement).collect()
+    statement = f"show primary keys in database {_quote_identifier(database_name)} ->> create or replace temporary table public.primary_keys as SELECT * FROM $1"
+    session.sql(statement).collect()
+    statement = f"show unique keys in database {_quote_identifier(database_name)} ->> create or replace temporary table public.unique_keys as SELECT * FROM $1"
+    session.sql(statement).collect()
     statement = f"""
-create or replace temporary table default_constraints as
+create or replace temporary table public.default_constraints as
 select
     'DEFAULT CONSTRAINT' as constraint_type,
     table_catalog,
@@ -337,6 +336,9 @@ select
 from information_schema.columns
 where column_default is not null
 and table_catalog = '{database_name}'"""
-    conn.execute(text(statement))
-    df = pd.read_sql(text(GET_CONSTRAINTS_SQL.replace("$DB_NAME", database_name)), conn)
-    return df
+    session.sql(statement).collect()
+    df = session.sql(GET_CONSTRAINTS_SQL.replace("$DB_NAME", database_name))
+    pd_df = df.to_pandas()
+    columns = [column.replace('"', "") for column in list(pd_df.columns)]
+    pd_df.columns = columns
+    return pd_df

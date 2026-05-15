@@ -2,6 +2,30 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Init Metadata SQLite DB",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/schema_sentinel_cli.py",
+      "args": ["init-metadata"],
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}",
+      }
+    },
+    {
+      "name": "Compare Ddatabase",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/schema_sentinel_cli.py",
+      "args": ["sql-compare", "prod", "nonprod", "--src-version=1.0.0", "--trg-version=1.0.0", "--database-name=SDP"],
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}",
+      }
+    },
+    {
       "name": "Python: Current File",
       "type": "debugpy",
       "request": "launch",

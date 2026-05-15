@@ -78,11 +78,11 @@ def get_db_objects(
         version=version,
         environment=environment,
         database_name=database_name,
-        database_owner=database_df.database_owner,
-        is_transient=database_df.is_transient,
-        comment=database_df.comment,
-        created=db_timestamp_to_string(database_df.created),
-        last_altered=db_timestamp_to_string(database_df.last_altered),
+        database_owner=database_df.DATABASE_OWNER,
+        is_transient=database_df.IS_TRANSIENT,
+        comment=database_df.COMMENT,
+        created=db_timestamp_to_string(database_df.CREATED),
+        last_altered=db_timestamp_to_string(database_df.LAST_ALTERED),
         retention_time=database_df.retention_time,
     )
     # TODO: add version increment

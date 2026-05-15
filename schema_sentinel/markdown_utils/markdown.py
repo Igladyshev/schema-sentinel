@@ -60,11 +60,9 @@ def comparison_to_markdown(src_database: Database, trg_database: Database, sessi
     differences = None
 
     for comparison in comparisons:
-        differences = (
-            pd.concat([differences, comparison.one_diff()]) if differences is not None else comparison.one_diff()
-        )
-
-    doc.add_block(differences.to_markdown())
+        if differences is not None:
+            differences = pd.concat([differences, comparison.one_diffs()])
+            doc.add_block(differences.to_markdown())
     differences = None
 
     doc.add_heading("Both sides are different", level=header_level)
@@ -83,7 +81,7 @@ def comparison_to_markdown(src_database: Database, trg_database: Database, sessi
 
     for comparison in comparisons:
         differences = (
-            pd.concat([differences, comparison.both_diffs()]) if differences is not None else comparison.both_diffs()
+            pd.concat([differences, comparison.both_diffs(session)]) if differences is not None else comparison.both_diffs(session)
         )
 
     doc.add_block(differences.to_markdown())

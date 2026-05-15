@@ -1,4 +1,5 @@
 import base64
+from configparser import ConfigParser
 import getpass
 import logging as log
 import os
@@ -8,7 +9,8 @@ from alembic.ddl import DefaultImpl
 from sqlalchemy import and_
 from sqlalchemy.dialects import registry
 from sqlalchemy.orm import sessionmaker
-
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.backends import default_backend
 from schema_sentinel.config import get_config as get_config_manager
 from schema_sentinel.metadata_manager.engine import SfAlchemyEngine, SqLiteAqlAlchemyEngine, get_config_dict
 from schema_sentinel.metadata_manager.enums import ConnectMode, Environment
@@ -49,9 +51,56 @@ class SnowflakeImpl(DefaultImpl):
 def get_metadata_engine(metadata_db: str) -> SqLiteAqlAlchemyEngine:
     url = f"sqlite:///{META_DB_PATH}/{metadata_db}"
     sqlite_engine = SqLiteAqlAlchemyEngine(env=None, config={"database": metadata_db, "user": get_user(), "url": url})
+    sqlite_engine.url = url
     engine = sqlite_engine.get_engine()
     return engine
 
+def get_pkb_direct():
+    """
+    Get private key bytes for Snowflake authentication.
+
+    Attempts to fetch the private key from AWS Secrets Manager first.
+    If that fails, falls back to local private key file using environment
+    variables SNOWFLAKE_PRIVATE_KEY_FILE and PRIVATE_KEY_PASSPHRASE.
+
+    Args:
+        secret_name: The name of the secret in AWS Secrets Manager.
+
+    Returns:
+        Private key bytes in DER format for Snowflake authentication.
+
+    Raises:
+        ValueError: If neither AWS secret nor local key file is available.
+    """
+    private_key_file = os.environ.get("SNOWFLAKE_PRIVATE_KEY_FILE")
+    password = os.environ.get("PRIVATE_KEY_PASSPHRASE", "")
+
+    if not private_key_file:
+        raise ValueError(
+            "Could not fetch secret from AWS and SNOWFLAKE_PRIVATE_KEY_FILE "
+            "environment variable is not set"
+        )
+
+    return decode_private_key(private_key_file, password)
+
+
+def decode_private_key(private_key_file, password):
+    with open(private_key_file, "rb") as private_key:
+        p_key = serialization.load_pem_private_key(
+            private_key.read(),
+            password=password.replace("////", "//").replace('"', "").encode()
+            if password
+            else None,
+            backend=default_backend(),
+        )
+
+    pkb = p_key.private_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+
+    return pkb
 
 def get_engine(env: str, resources_path: str, alias: str) -> (SfAlchemyEngine, list, str):
     """
@@ -62,45 +111,16 @@ def get_engine(env: str, resources_path: str, alias: str) -> (SfAlchemyEngine, l
     :return: sqlalchemy.Engine
     """
     config = get_config(env, os.path.join(resources_path, alias))
-    user = config.get(section="DB_CONNECTION", option="username")
-    if env == "local":
-        env = config.get("GENERAL", "env")
-
     database_name = config.get("DB_CONNECTION", "database")
     schemas = config.get("GENERAL", "schemas").split(",")
-
-    private_key = b""
-    private_key_passphrase = None
-
-    if os.environ.get("PRIVATE_KEY"):
-        private_key = base64.b64decode(os.environ.get("PRIVATE_KEY"))
-        private_key_passphrase = os.environ.get("PRIVATE_KEY_PASSPHRASE")
-
-    connect_mode = ConnectMode.SSO.value if not private_key_passphrase else ConnectMode.KEY_PAIR.value
-
-    if connect_mode == ConnectMode.KEY_PAIR.value:
-        config_dictionary = get_config_dict(
-            config,
-            private_key=private_key,
-            password=private_key_passphrase,
-            connect_mode=connect_mode,
-            user=user,
-            cache_column_metadata=True,
-        )
-    elif connect_mode == ConnectMode.SSO.value:
-        config_dictionary = get_config_dict(
-            config,
-            private_key=private_key,
-            password="",
-            connect_mode=connect_mode,
-            user=user,
-            cache_column_metadata=True,
-        )
-
+    connect_mode = ConnectMode.SSO.value
+    if os.environ.get("SNOWFLAKE_PRIVATE_KEY_FILE"):
+        connect_mode = ConnectMode.KEY_PAIR.value
     registry.register("snowflake", "snowflake.sqlalchemy", "dialect")
-    db_engine: SfAlchemyEngine = SfAlchemyEngine(config=config_dictionary)
+    db_engine: SfAlchemyEngine = SfAlchemyEngine(config=get_config_dict(config, connect_mode=connect_mode))
     db_engine.database = database_name
     db_engine.env = env
+    db_engine.user = config.get("DB_CONNECTION", "username")
 
     return db_engine, schemas, database_name
 
@@ -166,3 +186,6 @@ def validate(source_env: str, target_env: str, alias: str, src_version: str, trg
 
     if source_env == target_env and src_version == trg_version:
         raise Exception("Comparing a database to itself does not make any sense!")
+
+
+

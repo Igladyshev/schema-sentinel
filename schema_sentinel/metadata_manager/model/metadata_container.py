@@ -141,6 +141,7 @@ class MetaData:
         id["argument_signature"] = argument_signature
         return json.dumps(id)
 
+
     def save_tables(self, session) -> bool:
         self.metadata[DbObjectType.TABLE] = {}
         for _index, df in self.tables.iterrows():
@@ -447,6 +448,7 @@ class MetaData:
 
         return True
 
+
     def save_columns(self, session) -> bool:
         self.metadata[DbObjectType.COLUMN] = {}
         failed_rows = []
@@ -514,14 +516,14 @@ class MetaData:
         for _index, schema in schemas_df.iterrows():
             schema_object = Schema(
                 database_id=self.database_object.database_id,
-                schema_id=self.get_schema_id(schema["schema_name"]),
-                schema_name=schema["schema_name"],
-                schema_owner=schema["schema_owner"],
-                is_transient=schema["is_transient"],
-                comment=schema["comment"],
-                created=self.db_timestamp_to_string(schema["created"]),
-                last_altered=self.db_timestamp_to_string(schema["last_altered"]),
-                retention_time=schema["retention_time"],
+                schema_id=self.get_schema_id(schema["SCHEMA_NAME"]),
+                schema_name=schema["SCHEMA_NAME"],
+                schema_owner=schema["SCHEMA_OWNER"],
+                is_transient=schema["IS_TRANSIENT"],
+                comment=schema["COMMENT"],
+                created=self.db_timestamp_to_string(schema["CREATED"]),
+                last_altered=self.db_timestamp_to_string(schema["LAST_ALTERED"]),
+                retention_time=schema["RETENTION_TIME"],
             )
             schema_object.save(session=session)
             self.schemas.append(schema_object)

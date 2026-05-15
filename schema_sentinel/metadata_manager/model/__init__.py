@@ -29,7 +29,7 @@ Base = declarative_base()
 def compare_obj(left, right) -> {}:
     comparison = {"left": left.__class__.__name__, "right": right.__class__.__name__, "differences": {}}
     for attribute, left_val in left.__dict__.items():
-        if attribute in ATTRIBUTES_TO_EXCLUDE or attribute.startswith("_") or attribute.endswith("_id"):
+        if left_val is None or attribute in ATTRIBUTES_TO_EXCLUDE or attribute.startswith("_") or attribute.endswith("_id"):
             continue
 
         try:
@@ -37,7 +37,7 @@ def compare_obj(left, right) -> {}:
         except Exception:
             right_val = None
 
-        if left_val != right_val:
+        if right_val is not None and left_val != right_val:
             if attribute.endswith("_definition"):
                 left_val = left_val[0:100] if len(left_val) >= 100 else left_val
                 right_val = right_val[0:100] if len(right_val) >= 100 else right_val
@@ -59,6 +59,7 @@ def drop_environment(s: str) -> str:
     for x in ["US_NONPROD_", "US_NON_PROD_", "US_DEV_", "US_CERT_", "US_PROD_"]:
         if x in s:
             return s.replace(x, "")
+    return s
 
 
 class CommonBase(Base):
